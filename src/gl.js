@@ -4,7 +4,7 @@ const V = `#version 300 es
 precision highp float;`;
 const MAN = `${V}
 in vec2 u;out vec4 o;uniform vec2 R;uniform int K;uniform vec3 A,B,C,D,G,BK1,BK2;uniform vec2 S;uniform float tohum;
-float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float h(vec2 p){highp uvec2 q=uvec2(ivec2(floor(p*64.+.5)));highp uint u=(q.x*1597334673u)^(q.y*3812015801u);u^=u>>15;u*=2654435769u;u^=u>>13;return float(u>>8)/16777216.;}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
 float fb(vec2 p){return n(p)*.55+n(p*2.1+7.)*.28+n(p*4.3+3.)*.17;}
 vec3 bok(vec2 p,float ol,float yog,float yum,vec2 sp){vec3 c=vec3(0);vec2 q=p*ol+tohum,i=floor(q);
