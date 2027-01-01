@@ -1,4 +1,4 @@
-import { MALZEME, EM, NM } from './dsp.js';
+import { MALZEME, EM, NM, boncukOran } from './dsp.js';
 export const rastgele = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const k53 = (...a) => a.map(x => x * 1200 / 53);
 // c: sent, g: güçlü dereceler, p: dizinin tekrar aralığı
@@ -17,6 +17,8 @@ export const DIZI = [
   { ad: 'Oktavsız', not: 'on iki ve beşli çatı', c: [0, 293, 585, 878, 1170, 1463], g: [0, 3], p: 1902 },
   { ad: 'Akortsuz', not: 'tel ne derse', c: null },
 ];
+// dizinin h frekansına en yakın perdesi
+export function perdeBul(D, karar, h) { const P = D.p || 1200, c = 1200 * Math.log2(h / karar), o = Math.floor(c / P); let en = 1e9, k = c; for (const q of D.c) for (const j of [o - 1, o, o + 1]) { const v = q + j * P; if (Math.abs(v - c) < en) { en = Math.abs(v - c); k = v; } } return karar * 2 ** (k / 1200); }
 const KS = 5.5, S0 = 60; // gerinim sertliği, temel gerilim
 export const BKUT = 75; // boncuk kütlesi (motor birimi)
 let uid = 1;
@@ -78,11 +80,11 @@ export class Ag {
     for (const e of this.E) if (e) { const A = this.N[e.a], B = this.N[e.b], L = Math.hypot(B.x - A.x, B.y - A.y); e.f = Math.max(45, Math.min(2600, (e.fk || e.f0) * Math.sqrt(e.T) * e.len0 / Math.max(.02, L))); }
     return hr;
   }
-  // Boncuk teli ağırlaştırır: kütleli telin temel sesi, dizinin en yakın perdesine gelecek kadar gerilir.
+  // Boncuk teli ağırlaştırır: boncuklu telin temel sesi, dizinin en yakın perdesine gelecek kadar gerilir.
   inceAyar() {
-    const D = DIZI[this.dizi]; for (const e of this.E) if (e) { e.fk = e.f0; e.ox = 1; }
-    for (const b of this.boncuk || []) { const e = this.E[b.e]; if (!e || e.uid !== b.uid || e.ox !== 1) continue; const p = b.u, kok = f => { let a = .02, c = .9999; const q = Math.PI * f * BKUT / 48000; for (let i = 0; i < 40; i++) { const x = (a + c) / 2, v = 1 / Math.tan(Math.PI * x * p) + 1 / Math.tan(Math.PI * x * (1 - p)) - q * x; if (v > 0) a = x; else c = x; } return a; };
-      let f = e.f0, x = kok(f), h = f * x; if (D.c) { const P = D.p || 1200, c = 1200 * Math.log2(h / this.karar), o = Math.floor(c / P); let en = 1e9, k = c; for (const q of D.c) for (const j of [o - 1, o, o + 1]) { const v = q + j * P; if (Math.abs(v - c) < en) { en = Math.abs(v - c); k = v; } } h = this.karar * 2 ** (k / 1200); for (let i = 0; i < 6; i++) { f = h / x; x = kok(f); } } e.fk = f; e.ox = x; }
+    const D = DIZI[this.dizi], B = {}; for (const e of this.E) if (e) { e.fk = e.f0; e.ox = 1; }
+    for (const b of this.boncuk || []) if (this.E[b.e]?.uid === b.uid) (B[b.e] ??= []).push(b.u);
+    for (const k in B) { const e = this.E[k], p = B[k].sort((a, b) => a - b); let f = e.f0, x = boncukOran(f, p, BKUT); if (D.c) { const h = perdeBul(D, this.karar, f * x); for (let i = 0; i < 8; i++) { f = h / x; x = boncukOran(f, p, BKUT); } } e.fk = f; e.ox = x; }
   }
   akort() { this.akor0(); this.inceAyar(); }
   akor0() {
@@ -92,6 +94,8 @@ export class Ag {
     const kom = Array.from({ length: NM }, () => []), ver = {}; ip.sort((a, b) => this.E[b].len0 * (1 / MALZEME[this.E[b].mat].kat) - this.E[a].len0 / MALZEME[this.E[a].mat].kat || a - b);
     for (const k of ip) { const e = this.E[k], h = ham(e); let b = 0, bc = 1e9; ad.forEach(([f, , w], j) => { let c = Math.abs(Math.log2(f / h)) * 12 + w; for (const q of kom[e.a]) if (q === j) c += .9; for (const q of kom[e.b]) if (q === j) c += .9; if (c < bc) { bc = c; b = j; } }); e.f0 = ad[b][0]; e.der = ad[b][1]; kom[e.a].push(b); kom[e.b].push(b); }
   }
+  // koddan gelen perde düzeltmesi: [ip sırası, frekans]
+  perdele(l) { const D = DIZI[this.dizi]; if (!D.c || !l?.length) return; const ip = this.E.filter(Boolean), P = D.p || 1200; for (const [j, h] of l) { const e = ip[j]; if (!e || !(h > 50 && h < 1700)) continue; e.f0 = perdeBul(D, this.karar, h); const c = 1200 * Math.log2(e.f0 / this.karar); e.der = D.c.findIndex(q => { const k = (c - q) / P; return Math.abs(k - Math.round(k)) < 1e-4; }); } this.inceAyar(); }
   sinir() { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const n of this.N) if (n) { a = Math.min(a, n.hx); c = Math.max(c, n.hx); b = Math.min(b, n.hy); d = Math.max(d, n.hy); } return a > c ? [-1, -1, 1, 1] : [a, b, c, d]; }
   kopya() { return { n: this.N.map(n => n && [n.hx, n.hy, n.fix]), e: this.E.map(e => e && [e.a, e.b, e.mat]), dizi: this.dizi, karar: this.karar, dugum: this.dugum, vakit: this.vakit, sark: this.sark, ton: this.ton }; }
   yukle(k) { this.N.fill(null); this.E.fill(null); const m = {}; k.n.forEach((n, i) => { if (n) m[i] = this.dugumEkle(n[0], n[1], n[2]); }); for (const e of k.e) if (e) this.ipEkle(m[e[0]], m[e[1]], e[2]); for (const q of ['dizi', 'karar', 'dugum', 'vakit', 'sark', 'ton']) if (k[q] != null) this[q] = k[q]; this.denge(); this.akort(); return this; }

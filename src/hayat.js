@@ -18,7 +18,8 @@ export class Hayat {
   damla(x, y, r) { if (this.ciy.length < 46) this.ciy.push({ e: -1, x, y, vx: 0, vy: 0, r, atla: -1 }); }
   // ---- boncuk
   boncukKoy(x, y, r, c, kut = .016) { const q = this.d.ag.enYakin(x, y, r); if (!q || this.boncuk.length >= 16) return null; const b = { id: this.bid++, e: q.e, u: Math.max(.1, Math.min(.9, q.u)), uid: this.d.ag.E[q.e].uid, c: c ?? this.boncuk.length % BONCUK.length, r: kut, x, y }; this.boncuk.push(b); this.bYolla(b); return b; }
-  bYolla(b) { const g = this.d.ag; g.boncuk = this.boncuk; g.inceAyar(); this.yolla({ k: 'temas', id: -100 - b.id, e: b.e, t: 4, p: b.u, v: BKUT, b: g.E[b.e]?.ox || 1 }); }
+  boncukTak(e, u, c) { const E = this.d.ag.E[e]; if (!E || this.boncuk.length >= 16) return; const b = { id: this.bid++, e, u: Math.max(.06, Math.min(.94, u)), uid: E.uid, c, r: .016, x: 0, y: 0 }; this.d.ag.nokta(E, b.u, b); this.boncuk.push(b); this.bYolla(b); }
+  bYolla(b, ayar = 1) { const g = this.d.ag; g.boncuk = this.boncuk; if (ayar) g.inceAyar(); for (const q of this.boncuk) if (q.e === b.e) this.yolla({ k: 'temas', id: -100 - q.id, e: q.e, t: 4, p: q.u, v: BKUT, b: g.E[q.e]?.ox || 1 }); }
   bCik(b) { this.yolla({ k: 'temas', id: -100 - b.id, e: b.e, t: 0 }); b.uid = -1; this.d.ag.inceAyar(); }
   boncukBul(x, y, r) { let m = null; for (const b of this.boncuk) { const d = Math.hypot(b.x - x, b.y - y); if (d < r) { r = d; m = b; } } return m; }
   boncukGit(b, x, y) { const e = this.d.ag.E[b.e]; if (!e) return; const A = this.d.ag.N[e.a], B = this.d.ag.N[e.b], lx = B.x - A.x, ly = B.y - A.y, L2 = lx * lx + ly * ly; b.u = Math.max(.06, Math.min(.94, ((x - A.x) * lx + (y - A.y) * ly) / L2)); this.bYolla(b); const q = this.d.ag.enYakin(x, y, .035); if (q && q.e !== b.e && Math.hypot(b.x - x, b.y - y) > .07) { b.e = q.e; b.uid = this.d.ag.E[q.e].uid; b.u = q.u; this.bYolla(b); } }
@@ -27,7 +28,8 @@ export class Hayat {
   guveKoy(x, y) { if (this.guve.length >= 3) return 0; this.guve.push({ id: this.bid++, x: x + .9, y: y - 1.2, hx: x, hy: y, vx: 0, vy: 0, hal: 'uc', t: 0, sure: 1.2, f: this.r() * 9, a: 0, ka: 0 }); return 1; }
   gBirak(g) { if (g.e != null) { this.yolla({ k: 'temas', id: -2000 - g.id, e: g.e, t: 0 }); g.e = null; } }
   // ağ değişince tutunduğu ipi yeniden bul
-  baglan() { const G = this.d.ag; for (const L of [this.ciy, this.boncuk]) for (let i = L.length - 1; i >= 0; i--) { const b = L[i]; if (b.e < 0) continue; if (G.E[b.e]?.uid === b.uid) { if (L === this.boncuk) this.bYolla(b); continue; } const q = G.enYakin(b.x, b.y, .09); if (q) { b.e = q.e; b.u = Math.max(.1, Math.min(.9, q.u)); b.uid = G.E[q.e].uid; if (L === this.boncuk) this.bYolla(b); } else { L.splice(i, 1); this.damla(b.x, b.y, b.r * .8); } }
+  baglan() { const G = this.d.ag; for (const L of [this.ciy, this.boncuk]) for (let i = L.length - 1; i >= 0; i--) { const b = L[i]; if (b.e < 0) continue; if (G.E[b.e]?.uid === b.uid) { continue; } const q = G.enYakin(b.x, b.y, .09); if (q) { b.e = q.e; b.u = Math.max(.1, Math.min(.9, q.u)); b.uid = G.E[q.e].uid; } else { if (L === this.boncuk) this.yolla({ k: 'temas', id: -100 - b.id, e: b.e, t: 0 }); L.splice(i, 1); this.damla(b.x, b.y, b.r * .8); } }
+    G.boncuk = this.boncuk; G.inceAyar(); for (const b of this.boncuk) this.yolla({ k: 'temas', id: -100 - b.id, e: b.e, t: 4, p: b.u, v: BKUT, b: G.E[b.e].ox || 1 });
     for (const s of this.orumcek) if (!G.N[s.n] || G.N[s.n].uid !== s.uid || s.h != null && !G.E[s.ip]) { const n = G.enYakinDugum(s.x, s.y, 9, 1); if (n >= 0) { s.n = n; s.uid = G.N[n].uid; } s.h = null; }
     for (const g of this.guve) if (g.e != null && G.E[g.e]?.uid !== g.uid) { this.gBirak(g); g.hal = 'uc'; g.t = 0; } }
   adim(dt, st) { // st: ses saati
